@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aviator Game - Telegram Web App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root {
+    --bg: #0a0a0a; --gold: #f39c12; --green: #2ecc71; --red: #e74c3c; --card: #161616;
+}
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: var(--bg); color: white; margin: 0; padding: 10px; text-align: center; user-select: none;
+}
+.header {
+    background: linear-gradient(145deg, #222, #000); padding: 15px; border-radius: 20px;
+    border: 2px solid var(--gold); margin-bottom: 10px;
+}
+.balance { font-size: 28px; font-weight: 900; color: var(--gold); }
+.user-id { font-size: 12px; color: #888; margin-bottom: 5px; }
+.game-area { background: var(--card); border-radius: 18px; padding: 20px; border: 1px solid #333; }
+#multiplierDisplay { font-size: 50px; font-weight: bold; color: var(--gold); margin: 20px 0; }
+#status { font-size: 20px; margin: 10px 0; color: var(--green); }
+.btn { padding: 15px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; width: 100%; font-size: 16px; margin-top: 10px; }
+.play-btn { background: linear-gradient(to right, #f39c12, #d35400); color: black; }
+.cashout-btn { background: var(--green); color: white; }
+input { width: 80%; padding: 10px; margin: 10px 0; background: #111; color: var(--gold); border: 1px solid #444; border-radius: 10px; text-align: center; font-size: 16px; }
+</style>
+</head>
+<body>
+<div id="loginPanel" class="game-area">
+    <h2 style="color:var(--gold)">እንኳን ደህና መጡ!</h2>
+    <p>ስልክ ቁጥርዎን ያስገቡ እና 50 ብር ቦነስ ይኑረዋል!</p>
+    <input type="number" id="phoneInput" placeholder="09xxxxxxxx">
+    <button class="btn play-btn" onclick="login()">ግባ</button>
+</div>
+
+<div id="gameArea" class="game-area" style="display:none;">
+    <div class="header">
+        <div id="userIdDisplay" class="user-id">ID: --</div>
+        <div class="balance"><span id="balanceDisplay">0.00</span> ETB</div>
+    </div>
+
+    <div id="multiplierDisplay">1.00x</div>
+    <div id="status">Press "Start" to play</div>
+    <button class="btn play-btn" onclick="startAviator()">🎮 Start</button>
+    <button class="btn cashout-btn" onclick="cashOut()">💰 Cash Out</button>
+</div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.expand?.();
+
+let userData = JSON.parse(localStorage.getItem('aviator_user')) || null;
+let currentMultiplier = 1.0;
+let crashMultiplier = 0;
+let gameInterval = null;
+let hasCashedOut = false;
+
+function login() {
+    const phone = document.getElementById('phoneInput').value;
+    if(phone.length < 10) return alert("ትክክለኛ ስልክ ያስገቡ!");
+    if(!userData) {
+        userData = {id: phone, balance:50.00};
+        localStorage.setItem('aviator_user', JSON.stringify(userData));
+        alert("50 ETB ቦነስ ተሰጥቷል!");
+    }
+    showGame();
+}
+
+function showGame() {
+    document.getElementById('loginPanel').style.display = 'none';
+    document.getElementById('gameArea').style.display = 'block';
+    document.getElementById('userIdDisplay').innerText = "ID: "+userData.id;
+    updateUI();
+}
+
+function updateUI() {
+    document.getElementById('balanceDisplay').innerText = userData.balance.toFixed(2);
+    localStorage.setItem('aviator_user', JSON.stringify(userData));
+}
+
+function startAviator() {
+    if(gameInterval) return; // አንድ ጊዜ ብቻ
+    hasCashedOut = false;
+    currentMultiplier = 1.0;
+    crashMultiplier = 1 + Math.random()*15; // 1x - 16x crash
+    document.getElementById('status').innerText = "Game Running...";
+    document.getElementById('multiplierDisplay').innerText = currentMultiplier.toFixed(2)+"x";
+    gameInterval = setInterval(() => {
+        currentMultiplier += 0.1;
+        document.getElementById('multiplierDisplay').innerText = currentMultiplier.toFixed(2)+"x";
+        if(currentMultiplier >= crashMultiplier) {
+            clearInterval(gameInterval);
+            gameInterval = null;
+            document.getElementById('status').innerText = "💥 Crashed!";
+        }
+    }, 100);
+}
+
+function cashOut() {
+    if(!gameInterval || hasCashedOut) return;
+    hasCashedOut = true;
+    clearInterval(gameInterval);
+    gameInterval = null;
+    const winnings = currentMultiplier.toFixed(2) * 10; // bet 10 ETB
+    userData.balance += winnings;
+    updateUI();
+    document.getElementById('status').innerText = `💰 Cashed Out: ${winnings.toFixed(2)} ETB`;
+}
+if(userData) showGame();
+</script>
+</body>
+</html>
